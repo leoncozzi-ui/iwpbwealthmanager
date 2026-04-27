@@ -1,0 +1,81 @@
+{
+  "profile": {
+    "name": "User",
+    "net_worth": 12450000.00,
+    "net_worth_ytd": 8.4
+  },
+  "accounts": {
+    "checking": {
+      "name": "HSBC Premier Checking",
+      "balance": 245000.00
+    },
+    "savings": {
+      "name": "Global Savings Plus",
+      "balance": 1850000.00
+    },
+    "business": {
+      "name": "Business Account",
+      "balance": 120000.00
+    }
+  },
+  "investments": {
+    "total": 8450000.00,
+    "equities": 4200000.00,
+    "fixed_income": 2800000.00,
+    "alternatives": 1450000.00
+  },
+  "liabilities": {
+    "mortgage": -1250000.00,
+    "loan": -845000.00
+  },
+  "alerts": [
+    {
+      "id": "news_tip",
+      "type": "news",
+      "title": "Market News Opportunity",
+      "description": "Live market news suggests defensive moves due to tech sector volatility. Consider rebalancing.",
+      "action": "Rebalance Portfolio",
+      "resolved": false
+    },
+    {
+      "id": "overdraft_warning",
+      "type": "warning",
+      "title": "Overdraft Mitigation",
+      "description": "A scheduled tax payment of £45k on the 15th may incur an overdraft on your primary checking. Transfer recommended.",
+      "action": "Action Transfer",
+      "resolved": false
+    },
+    {
+      "id": "savings_opt",
+      "type": "savings",
+      "title": "Savings Optimization",
+      "description": "£120k idle in your business account could yield 4.5% APY in our Premier Liquidity Fund.",
+      "action": "View Fund Details",
+      "resolved": false
+    },
+    {
+      "id": "product_match",
+      "type": "product",
+      "title": "Product Value Matching",
+      "description": "Flagged a £15 external travel insurance that overlaps with HSBC premium benefits.",
+      "action": "Compare Benefits",
+      "resolved": false
+    },
+    {
+      "id": "budgeting_tip",
+      "type": "budget",
+      "title": "Intelligent Budgeting",
+      "description": "Life marker 'marriage' detected. Offer timely mortgage or joint planning advice.",
+      "action": "Review Breakdown",
+      "resolved": false
+    },
+    {
+      "id": "sub_cancel",
+      "type": "subscription",
+      "title": "Subscription Management",
+      "description": "Identified 3 overlapping premium news subscriptions costing £1,200 annually. Price hike detected.",
+      "action": "Manage Subscriptions",
+      "resolved": false
+    }
+  ]
+}

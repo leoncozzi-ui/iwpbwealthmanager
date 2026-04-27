@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>HSBC Wealth - Premium Dashboard</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+    
+    <!-- React and Babel -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "surface-container-low": "#f6f3f2",
+                      "surface-container-lowest": "#ffffff",
+                      "surface-container-high": "#eae8e7",
+                      "surface-container-highest": "#e4e2e1",
+                      "primary": "#ad000b",
+                      "primary-container": "#db0011",
+                      "secondary": "#5f5e5e",
+                      "on-background": "#1b1c1c",
+                      "tertiary-fixed": "#d8e2ff",
+                      "on-tertiary-fixed": "#001a41",
+                      "on-surface-variant": "#5e3f3b",
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.125rem",
+                      "lg": "0.25rem",
+                      "xl": "0.5rem",
+                      "full": "0.75rem"
+              },
+            },
+          },
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fbf9f8;
+            color: #1b1c1c;
+        }
+    </style>
+</head>
+<body class="antialiased flex flex-col min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        function App() {
+            const [state, setState] = useState(null);
+            const [chatMessages, setChatMessages] = useState([
+                { role: 'assistant', content: 'Hello, I am Sarah. How can I help you today?' }
+            ]);
+            const [isListening, setIsListening] = useState(false);
+            const [textInput, setTextInput] = useState('');
+            const wsRef = useRef(null);
+            const audioContextRef = useRef(null);
+            const processorRef = useRef(null);
+
+            useEffect(() => {
+                fetch('http://localhost:8001/api/state')
+                    .then(res => res.json())
+                    .then(data => setState(data))
+                    .catch(err => console.error("Failed to fetch state:", err));
+            }, []);
+
+            const toggleVoice = async () => {
+                if (isListening) {
+                    if (wsRef.current) wsRef.current.close();
+                    if (processorRef.current) processorRef.current.disconnect();
+                    if (audioContextRef.current) audioContextRef.current.close();
+                    setIsListening(false);
+                } else {
+                    try {
+                        const ws = new WebSocket(`ws://localhost:8001/api/live`);
+                        wsRef.current = ws;
+
+                        ws.onopen = async () => {
+                            setIsListening(true);
+                            await startRecording(ws);
+                        };
+
+                        ws.onmessage = (event) => {
+                            if (typeof event.data === 'string') {
+                                const msg = JSON.parse(event.data);
+                                if (msg.type === 'text') {
+                                    setChatMessages(prev => [...prev, { role: 'assistant', content: msg.content }]);
+                                } else if (msg.type === 'alert_resolved') {
+                                    setState(prevState => {
+                                        const newAlerts = prevState.alerts.map(a => 
+                                            a.id === msg.alert_id ? { ...a, resolved: true } : a
+                                        );
+                                        return { ...prevState, alerts: newAlerts };
+                                    });
+                                }
+                            } else {
+                                // Handle audio playback
+                                playAudio(event.data);
+                            }
+                        };
+
+                        ws.onclose = () => {
+                            setIsListening(false);
+                            if (processorRef.current) processorRef.current.disconnect();
+                            if (audioContextRef.current) audioContextRef.current.close();
+                        };
+                    } catch (err) {
+                        console.error("Failed to start voice session:", err);
+                    }
+                }
+            };
+
+            const startRecording = async (ws) => {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const audioContext = new AudioContext({ sampleRate: 16000 });
+                audioContextRef.current = audioContext;
+                const source = audioContext.createMediaStreamSource(stream);
+                const processor = audioContext.createScriptProcessor(4096, 1, 1);
+                processorRef.current = processor;
+
+                processor.onaudioprocess = (e) => {
+                    const inputData = e.inputBuffer.getChannelData(0);
+                    // Convert to 16-bit PCM
+                    const pcmData = new Int16Array(inputData.length);
+                    for (let i = 0; i < inputData.length; i++) {
+                        pcmData[i] = Math.max(-1, Math.min(1, inputData[i])) * 0x7FFF;
+                    }
+                    if (ws.readyState === WebSocket.OPEN) {
+                        ws.send(pcmData.buffer);
+                    }
+                };
+
+                source.connect(processor);
+                processor.connect(audioContext.destination);
+            };
+
+            const playAudio = (data) => {
+                // Simplified audio playback
+                // In a full implementation, use AudioContext to decode and play
+                console.log("Received audio data length:", data.byteLength);
+            };
+
+            const sendTextMessage = () => {
+                if (!textInput.trim()) return;
+                setChatMessages(prev => [...prev, { role: 'user', content: textInput }]);
+                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+                    wsRef.current.send(JSON.stringify({ type: 'text', content: textInput }));
+                }
+                setTextInput('');
+            };
+
+            if (!state) return <div className="p-8">Loading state from backend...</div>;
+
+            return (
+                <div className="flex flex-col min-h-screen">
+                    {/* Top Nav */}
+                    <header class="hidden md:flex bg-[#fbf9f8]/80 backdrop-blur-xl sticky top-0 z-40 border-b border-surface-container-high/40">
+                        <div class="flex justify-between items-center w-full px-8 py-4 max-w-[1440px] mx-auto">
+                            <div class="flex items-center gap-2">
+                                <span class="text-2xl font-black text-[#db0011] tracking-tighter">HSBC Wealth</span>
+                            </div>
+                            <nav class="flex space-x-8">
+                                <a class="text-[#db0011] border-b-2 border-[#db0011] font-semibold pb-1" href="#">Portfolio</a>
+                                <a class="text-[#5f5e5e] hover:text-[#1b1c1c] transition-colors" href="#">Insights</a>
+                                <a class="text-[#5f5e5e] hover:text-[#1b1c1c] transition-colors" href="#">Markets</a>
+                                <a class="text-[#5f5e5e] hover:text-[#1b1c1c] transition-colors" href="#">Advisory</a>
+                            </nav>
+                            <div class="flex items-center space-x-4">
+                                <span class="material-symbols-outlined text-[#db0011]">notifications</span>
+                                <span class="material-symbols-outlined text-[#db0011]">support</span>
+                                <div class="w-10 h-10 rounded-full bg-gray-300"></div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Content */}
+                    <main class="flex-grow w-full max-w-[1440px] mx-auto px-6 md:px-12 py-10 flex flex-col gap-16">
+                        {/* Hero */}
+                        <section class="flex flex-col gap-8">
+                            <div class="flex flex-col gap-2">
+                                <h1 class="text-[3.5rem] leading-[1.1] font-bold tracking-[-0.02em]">Total Wealth Overview</h1>
+                                <p class="text-[1rem] text-secondary leading-[1.6]">Net Worth: ${state.profile.net_worth.toLocaleString()}</p>
+                            </div>
+                        </section>
+
+                        {/* Alerts Grid */}
+                        <section class="flex flex-col gap-8">
+                            <h2 class="text-[2rem] font-bold tracking-[-0.02em]">Proactive Guidance</h2>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {state.alerts.filter(a => !a.resolved).map(alert => (
+                                    <div key={alert.id} class="bg-surface-container-lowest rounded-xl p-8 flex flex-col gap-4 shadow-[0px_12px_32px_rgba(27,28,28,0.02)] hover:bg-surface-container-highest transition-colors duration-300 group">
+                                        <div class="flex justify-between items-start">
+                                            <div class="w-12 h-12 rounded-full bg-surface-container-high flex items-center justify-center text-primary group-hover:bg-white transition-colors">
+                                                <span class="material-symbols-outlined">{alert.type === 'warning' ? 'warning' : 'info'}</span>
+                                            </div>
+                                        </div>
+                                        <h3 class="text-lg font-bold mt-2">{alert.title}</h3>
+                                        <p class="text-sm text-secondary flex-grow">{alert.description}</p>
+                                        <button class="text-primary font-semibold text-sm self-start hover:underline mt-4">{alert.action}</button>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
+                    </main>
+
+                    {/* Chat Interface (Permanent) */}
+                    <div class="fixed bottom-24 right-28 w-80 bg-white rounded-xl shadow-2xl border border-gray-200 flex flex-col z-40 h-96">
+                        <div class="p-4 border-b bg-surface-container-low rounded-t-xl">
+                            <h3 class="font-bold">Live Assistant (Sarah)</h3>
+                        </div>
+                        <div class="flex-grow p-4 overflow-y-auto flex flex-col gap-2">
+                            {chatMessages.map((msg, i) => (
+                                <div key={i} class={`p-2 rounded-lg max-w-[80%] ${msg.role === 'user' ? 'bg-primary text-white self-end' : 'bg-gray-100 self-start'}`}>
+                                    {msg.content}
+                                </div>
+                            ))}
+                        </div>
+                        <div class="p-4 border-t flex gap-2">
+                            <input 
+                                type="text" 
+                                class="flex-grow border rounded-lg px-2 py-1 text-sm" 
+                                placeholder="Type a message..."
+                                value={textInput}
+                                onChange={(e) => setTextInput(e.target.value)}
+                                onKeyPress={(e) => e.key === 'Enter' && sendTextMessage()}
+                            />
+                            <button class="text-primary font-semibold" onClick={sendTextMessage}>Send</button>
+                        </div>
+                    </div>
+
+                    {/* Voice Assistant FAB */}
+                    <button 
+                        onClick={toggleVoice}
+                        class={`fixed bottom-24 right-6 w-16 h-16 rounded-full ${isListening ? 'bg-red-600' : 'bg-gradient-to-tr from-[#ad000b] to-[#db0011]'} shadow-[0px_12px_32px_rgba(27,28,28,0.15)] flex items-center justify-center text-white z-50 group`}
+                    >
+                        <span class="material-symbols-outlined text-[28px] group-hover:scale-110 transition-transform duration-300">
+                            {isListening ? 'stop' : 'mic'}
+                        </span>
+                        {isListening && (
+                            <div class="absolute inset-0 rounded-full border-2 border-white animate-pulse pointer-events-none"></div>
+                        )}
+                    </button>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
