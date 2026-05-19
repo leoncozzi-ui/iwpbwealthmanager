@@ -22,7 +22,39 @@
     "total": 8450000.00,
     "equities": 4200000.00,
     "fixed_income": 2800000.00,
-    "alternatives": 1450000.00
+    "alternatives": 1450000.00,
+    "holdings": [
+      {
+        "symbol": "SPY",
+        "name": "S&P 500 ETF Trust",
+        "allocation_percent": 47.6,
+        "value": 2000000.00
+      },
+      {
+        "symbol": "GOOGL",
+        "name": "Alphabet Inc.",
+        "allocation_percent": 23.8,
+        "value": 1000000.00
+      },
+      {
+        "symbol": "TSLA",
+        "name": "Tesla Inc.",
+        "allocation_percent": 14.3,
+        "value": 600000.00
+      },
+      {
+        "symbol": "BP",
+        "name": "BP p.l.c.",
+        "allocation_percent": 7.1,
+        "value": 300000.00
+      },
+      {
+        "symbol": "XOM",
+        "name": "Exxon Mobil Corp (Esso)",
+        "allocation_percent": 7.1,
+        "value": 300000.00
+      }
+    ]
   },
   "liabilities": {
     "mortgage": -1250000.00,

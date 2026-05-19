@@ -128,6 +128,39 @@ To run the production-grade FastAPI backend and connect it to the premium React 
 
 ---
 
+## 🧪 Testing Scenarios & Example Prompts
+
+Use the following curated prompts in the chat interface to interact with the specialized agents and test their integration with the digital twin mock data model.
+
+### 👤 Single-Agent Intent Tests
+
+| Target Agent | Intent / Scenario | Example Prompt |
+| :--- | :--- | :--- |
+| **News Monitor Agent** | Tech Volatility & Portfolio Rebalancing | *"I read there is massive tech sector volatility today. Should I rebalance my equities portfolio?"* |
+| **Overdraft Mitigation** | Scheduled Payments Warning | *"Can you check if my primary checking account has enough funds for my upcoming tax payment this month?"* |
+| **Savings Optimization** | Sweep Excess Capital | *"I have a lot of cash sitting idle in my business account. What should I do with it to get a better return?"* |
+| **Product Value Matcher** | Overlapping Insurance Benefits | *"I am currently paying £15 a month for an external travel insurance plan. Is this necessary or do I have overlaps?"* |
+| **Intelligent Budgeting** | Life Event Advice | *"I am planning on getting married soon. Can you give me some strategic joint budgeting and mortgage planning advice?"* |
+| **Subscription Manager** | Price Hikes & Overlap Cancellation | *"I think I am paying too much for news subscriptions. Can you check if I have overlapping services I should cancel?"* |
+
+### 🌀 Multi-Agent & Compound Intent Tests
+
+These prompts test the **Orchestrator's Sequential Routing & Decomposition**. The system will parse the request, delegate to the first agent, transfer back automatically, and route to the next appropriate specialist.
+
+#### Scenario 1: Life Event + Subscription Cleanup (Dual-Intent)
+> *"I am planning to get married soon. Can you check if I have any overlapping subscriptions I can cancel to save money?"*
+*   **Expected Path:** Orchestrator ➡️ `intelligent_budgeting_agent` (Marriage advice) ➡️ Orchestrator ➡️ `subscription_management_agent` (Cancel news subscriptions) ➡️ Orchestrator (Unified completion).
+
+#### Scenario 2: Market Volatility + Liquidity Optimization (Dual-Intent)
+> *"I'm worried about the tech market drop. Can you help me review my portfolio, and also suggest where I can sweep some idle business cash to earn yield?"*
+*   **Expected Path:** Orchestrator ➡️ `news_monitor_agent` (Tech sector rebalancing) ➡️ Orchestrator ➡️ `savings_optimization_agent` (Business sweep to Premier Liquidity) ➡️ Orchestrator (Unified completion).
+
+#### Scenario 3: Full Checkup (Triple-Intent)
+> *"Hey, I want to do a complete review: is there any risk of overdraft on my bills, can you check if my travel insurance overlaps with my HSBC benefits, and do I have any subscription price hikes I can cancel?"*
+*   **Expected Path:** Orchestrator ➡️ `overdraft_mitigation_agent` ➡️ Orchestrator ➡️ `product_value_matching_agent` ➡️ Orchestrator ➡️ `subscription_management_agent` ➡️ Orchestrator (Unified completion).
+
+---
+
 > [!NOTE]
 > All client financial profiles, account balances, and proactive advisory alerts are driven by the digital twin profile located in [wealth_manager/mock_data.json](file:///usr/local/google/home/leoncozzi/iwpbwealthmanager/wealth_manager/mock_data.json). Modifying this file will dynamically update the dashboard state and the agents' recommendations in real-time.
 
