@@ -1,8 +1,11 @@
 import asyncio # Import asyncio for handling asynchronous operations
 import json # Import json for parsing and generating JSON data
 import os # Import os for file path operations
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect # Import FastAPI components for building the web API and handling WebSockets
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException # Import FastAPI components for building the web API and handling WebSockets
 from dotenv import load_dotenv # Import load_dotenv to load environment variables from a .env file
+import base64
+from pydantic import BaseModel
+
 
 # Load environment variables from .env file (e.g., GEMINI_API_KEY)
 load_dotenv()
@@ -76,6 +79,65 @@ def resolve_alert(alert_id: str) -> str:
             save_state(state)
             return f"Alert {alert_id} resolved."
     return f"Alert {alert_id} not found."
+
+class PubSubMessageEnvelope(BaseModel):
+    message: dict
+    subscription: str
+
+@app.post("/api/pubsub")
+async def pubsub_webhook(envelope: PubSubMessageEnvelope):
+    """
+    FastAPI endpoint to handle Google Cloud Pub/Sub push messages.
+    Decodes the payload and forwards the prompt to the central Orchestrator Agent.
+    """
+    pubsub_message = envelope.message
+    if not pubsub_message or "data" not in pubsub_message:
+        raise HTTPException(status_code=400, detail="Invalid Pub/Sub message format")
+    
+    try:
+        # Decode base64 data
+        decoded_bytes = base64.b64decode(pubsub_message["data"])
+        decoded_str = decoded_bytes.decode("utf-8")
+        
+        # Attempt to parse JSON if the data was serialized, otherwise treat as raw string
+        try:
+            msg_json = json.loads(decoded_str)
+            prompt = msg_json.get("prompt") or msg_json.get("content") or decoded_str
+        except json.JSONDecodeError:
+            prompt = decoded_str
+            
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to decode base64 message data: {e}")
+        
+    print(f"📬 Pub/Sub webhook received prompt: '{prompt}'")
+    
+    # Construct ADK message format
+    content = types.Content(parts=[types.Part(text=prompt)])
+    
+    responses = []
+    try:
+        # Execute via the Orchestrator runner
+        async for event in runner.run_async(
+            user_id="pubsub_trigger_user",
+            session_id="pubsub_trigger_session",
+            new_message=content
+        ):
+            if event.content and event.content.parts:
+                for part in event.content.parts:
+                    if part.text:
+                        responses.append(part.text)
+    except Exception as e:
+        print(f"❌ Error during agent execution: {e}")
+        raise HTTPException(status_code=500, detail=f"Agent execution failed: {e}")
+        
+    final_response = "".join(responses)
+    print(f"🤖 Orchestrator response: '{final_response}'")
+    
+    return {
+        "status": "success",
+        "received_prompt": prompt,
+        "orchestrator_response": final_response
+    }
 
 # WebSocket endpoint for live interaction (chat and voice)
 @app.websocket("/api/live")
